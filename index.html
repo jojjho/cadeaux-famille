@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Listes de Cadeaux - Famille</title>
+  <title>Listes de Cadeaux - Famille Barriere</title>
   <style>
     :root {
       --primary: #d94e4e;
@@ -56,13 +56,38 @@
 
     .member-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; margin-top: 12px; }
     .hidden { display: none !important; }
+
+    /* FENÊTRE DE CONFIRMATION (MODALE) */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 1000;
+    }
+    .modal-box {
+      background: white;
+      border-radius: 14px;
+      padding: 24px;
+      max-width: 420px;
+      width: 100%;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
+      text-align: center;
+    }
+    .modal-box h3 { margin: 0 0 10px; font-size: 1.25rem; }
+    .modal-box p { color: var(--muted); font-size: 0.92rem; line-height: 1.45; margin: 0 0 20px; }
+    .modal-actions { display: flex; gap: 10px; justify-content: center; }
+    .modal-actions button { flex: 1; }
   </style>
 </head>
 <body>
 
 <div class="container">
   <header>
-    <h1>🎁 Listes de la Famille</h1>
+    <h1>Listes de la Famille Barriere</h1>
     <p class="subtitle">Partage tes envies et réserve les cadeaux des autres sans doublon</p>
   </header>
 
@@ -76,7 +101,7 @@
     <p style="font-size:0.9rem; font-weight:600; margin-bottom:8px;">Ton prénom n'est pas encore dans la liste ?</p>
     <div style="display:flex; gap:8px;">
       <input type="text" id="new-member-input" placeholder="Ex: Camille" style="margin-bottom:0;" />
-      <button class="btn-primary" onclick="addMember()">Ajouter</button>
+      <button class="btn-primary" onclick="startAddMember()">Ajouter</button>
     </div>
   </div>
 
@@ -107,24 +132,31 @@
   </div>
 </div>
 
+<!-- MODALE DE CONFIRMATION (CONNEXION OU CRÉATION DE PRÉNOM) -->
+<div id="confirm-modal" class="modal-overlay hidden">
+  <div class="modal-box">
+    <h3 id="modal-title"></h3>
+    <p id="modal-message"></p>
+    <div class="modal-actions">
+      <button class="btn-outline" onclick="closeConfirmModal()">Annuler</button>
+      <button id="modal-confirm-btn" class="btn-primary" onclick="confirmModalAction()">Confirmer</button>
+    </div>
+  </div>
+</div>
+
 <!-- FIREBASE SDK -->
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
   import { getFirestore, collection, addDoc, onSnapshot, doc, updateDoc, deleteDoc, query, orderBy } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
   // ⚠️ REMPLACE CE BLOC PAR TA CONFIGURATION FIREBASE ⚠️
-  const firebaseConfig = {
-  apiKey: "AIzaSyAlYrrXsngzn0rk5RuvJ_Ox-PrOWw_br-E",
-  authDomain: "cadeaux-famille-11f11.firebaseapp.com",
-  projectId: "cadeaux-famille-11f11",
-  storageBucket: "cadeaux-famille-11f11.firebasestorage.app",
-  messagingSenderId: "193853051808",
-  appId: "1:193853051808:web:52460177aaafdc61550ac5"
-};
+const firebaseConfig = { apiKey: "AIzaSyAlYrrXsngzn0rk5RuvJ_Ox-PrOWw_br-E", authDomain: "cadeaux-famille-11f11.firebaseapp.com", projectId: "cadeaux-famille-11f11", storageBucket: "cadeaux-famille-11f11.firebasestorage.app", messagingSenderId: "193853051808", appId: "1:193853051808:web:52460177aaafdc61550ac5" };
+
   const app = initializeApp(firebaseConfig);
   const db = getFirestore(app);
 
   let currentUser = localStorage.getItem("family_gift_user") || null;
+  let modalState = null; // { mode: "select" | "create", name: string }
   let selectedMember = null;
   let members = [];
   let gifts = [];
@@ -145,6 +177,62 @@
     if (currentUser) renderGifts();
   });
 
+  // Confirmation pour choisir un prénom existant
+  window.askConfirmUser = (name) => {
+    modalState = { mode: "select", name };
+    document.getElementById("modal-title").innerHTML = `Es-tu bien <span style="color:var(--primary);">${name}</span> ?`;
+    document.getElementById("modal-message").textContent =
+      "Attention : si tu choisis le prénom de quelqu'un d'autre par erreur, tu verras les cadeaux déjà achetés pour cette personne.";
+    document.getElementById("modal-confirm-btn").textContent = "Oui, c'est moi";
+    document.getElementById("confirm-modal").classList.remove("hidden");
+  };
+
+  // Préparation et confirmation pour créer un nouveau prénom
+  window.startAddMember = () => {
+    const input = document.getElementById("new-member-input");
+    const name = input.value.trim().replace(/\s+/g, " ");
+    if (!name) return;
+
+    const existing = members.find(m => m.name.toLowerCase() === name.toLowerCase());
+    if (existing) {
+      input.value = "";
+      window.askConfirmUser(existing.name);
+      return;
+    }
+
+    modalState = { mode: "create", name };
+    document.getElementById("modal-title").innerHTML = `Créer la liste de <span style="color:var(--primary);">${name}</span> ?`;
+    document.getElementById("modal-message").textContent =
+      `Cela va ajouter "${name}" à la liste de la famille et créer son espace cadeaux. Les autres pourront lui suggérer des idées surprises et réserver ses cadeaux.`;
+    document.getElementById("modal-confirm-btn").textContent = "Créer et continuer";
+    document.getElementById("confirm-modal").classList.remove("hidden");
+  };
+
+  window.closeConfirmModal = () => {
+    modalState = null;
+    document.getElementById("confirm-modal").classList.add("hidden");
+  };
+
+  window.confirmModalAction = async () => {
+    if (!modalState) return;
+    const { mode, name } = modalState;
+    window.closeConfirmModal();
+
+    if (mode === "select") {
+      window.selectUser(name);
+      return;
+    }
+
+    if (mode === "create") {
+      const input = document.getElementById("new-member-input");
+      if (!members.some(m => m.name.toLowerCase() === name.toLowerCase())) {
+        await addDoc(collection(db, "members"), { name });
+      }
+      input.value = "";
+      window.selectUser(name);
+    }
+  };
+
   // Fonctions exposées au HTML
   window.selectUser = (name) => {
     currentUser = name;
@@ -158,17 +246,6 @@
     localStorage.removeItem("family_gift_user");
     document.getElementById("login-screen").classList.remove("hidden");
     document.getElementById("app-screen").classList.add("hidden");
-  };
-
-  window.addMember = async () => {
-    const input = document.getElementById("new-member-input");
-    const name = input.value.trim();
-    if (!name) return;
-    if (!members.some(m => m.name.toLowerCase() === name.toLowerCase())) {
-      await addDoc(collection(db, "members"), { name });
-    }
-    input.value = "";
-    window.selectUser(name);
   };
 
   window.selectTab = (name) => {
@@ -215,7 +292,7 @@
     const container = document.getElementById("member-buttons");
     container.innerHTML = members.length === 0 
       ? "<p style='color:var(--muted); grid-column:1/-1;'>Aucun prénom encore ajouté. Commence ci-dessous !</p>"
-      : members.map(m => `<button class="btn-outline" onclick="selectUser('${m.name.replace(/'/g, "\\'")}')">${m.name}</button>`).join("");
+      : members.map(m => `<button class="btn-outline" onclick="askConfirmUser('${m.name.replace(/'/g, "\\'")}')">${m.name}</button>`).join("");
   }
 
   function renderApp() {
