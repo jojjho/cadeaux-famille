@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Listes de Cadeaux - Famille</title>
+  <style>
+    :root {
+      --primary: #d94e4e;
+      --primary-dark: #b83b3b;
+      --bg: #f8f9fa;
+      --card: #ffffff;
+      --text: #2d3436;
+      --muted: #636e72;
+      --green: #2ecc71;
+      --border: #e1e4e8;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 16px; }
+    .container { max-width: 720px; margin: 0 auto; }
+    header { text-align: center; margin-bottom: 24px; }
+    h1 { margin: 0 0 8px; color: var(--primary); font-size: 1.8rem; }
+    .subtitle { color: var(--muted); font-size: 0.95rem; margin: 0; }
+    
+    .card { background: var(--card); border-radius: 12px; padding: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); margin-bottom: 20px; border: 1px solid var(--border); }
+    .user-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; background: #fff3f3; border-color: #fad2d2; }
+    
+    button { cursor: pointer; border: none; border-radius: 8px; padding: 10px 16px; font-weight: 600; font-size: 0.95rem; transition: 0.2s; }
+    .btn-primary { background: var(--primary); color: white; }
+    .btn-primary:hover { background: var(--primary-dark); }
+    .btn-outline { background: white; border: 1px solid var(--border); color: var(--text); }
+    .btn-outline:hover { background: #f1f3f5; }
+    .btn-buy { background: var(--green); color: white; padding: 8px 12px; font-size: 0.85rem; }
+    .btn-unbuy { background: #dfe6e9; color: var(--text); padding: 8px 12px; font-size: 0.85rem; }
+    .btn-del { background: transparent; color: #b2bec3; padding: 6px; font-size: 0.85rem; }
+    .btn-del:hover { color: var(--primary); }
+
+    input, select { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 0.95rem; margin-bottom: 12px; }
+    
+    .tabs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 16px; }
+    .tab { padding: 8px 16px; border-radius: 20px; background: white; border: 1px solid var(--border); white-space: nowrap; font-weight: 500; }
+    .tab.active { background: var(--primary); color: white; border-color: var(--primary); }
+
+    .gift-item { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--border); }
+    .gift-item:last-child { border-bottom: none; }
+    .gift-info { flex: 1; }
+    .gift-title { font-weight: 600; font-size: 1.05rem; margin-bottom: 4px; display: block; }
+    .gift-note { font-size: 0.9rem; color: var(--muted); display: block; margin-bottom: 4px; }
+    .gift-link { font-size: 0.85rem; color: #0984e3; text-decoration: none; }
+    .gift-link:hover { text-decoration: underline; }
+    
+    .badge-bought { display: inline-block; background: #e8f8f5; color: #1e8449; font-size: 0.8rem; font-weight: 600; padding: 4px 8px; border-radius: 6px; margin-top: 4px; }
+    .badge-surprise { display: inline-block; background: #fef9e7; color: #b7950b; font-size: 0.75rem; font-weight: 600; padding: 2px 6px; border-radius: 4px; margin-left: 6px; }
+    .bought-row { opacity: 0.65; }
+    .bought-row .gift-title { text-decoration: line-through; }
+
+    .member-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; margin-top: 12px; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <h1>🎁 Listes de la Famille</h1>
+    <p class="subtitle">Partage tes envies et réserve les cadeaux des autres sans doublon</p>
+  </header>
+
+  <!-- ÉCRAN 1 : CHOIX DU PRÉNOM -->
+  <div id="login-screen" class="card">
+    <h2 style="margin-top:0;">Qui es-tu ?</h2>
+    <p style="color:var(--muted); font-size:0.9rem;">Clique sur ton prénom (les achats faits sur ta liste resteront cachés pour toi) :</p>
+    <div id="member-buttons" class="member-grid"></div>
+    
+    <hr style="border:none; border-top:1px solid var(--border); margin:20px 0;">
+    <p style="font-size:0.9rem; font-weight:600; margin-bottom:8px;">Ton prénom n'est pas encore dans la liste ?</p>
+    <div style="display:flex; gap:8px;">
+      <input type="text" id="new-member-input" placeholder="Ex: Camille" style="margin-bottom:0;" />
+      <button class="btn-primary" onclick="addMember()">Ajouter</button>
+    </div>
+  </div>
+
+  <!-- ÉCRAN 2 : APPLICATION PRINCIPALE -->
+  <div id="app-screen" class="hidden">
+    <div class="card user-bar">
+      <div>Connecté en tant que <strong id="current-user-name"></strong></div>
+      <button class="btn-outline" style="padding:6px 12px; font-size:0.85rem;" onclick="logout()">Changer de personne</button>
+    </div>
+
+    <!-- ONGLETS DES MEMBRES -->
+    <div class="tabs" id="member-tabs"></div>
+
+    <!-- FORMULAIRE D'AJOUT -->
+    <div class="card">
+      <h3 id="form-title" style="margin-top:0; font-size:1.1rem;">Ajouter une envie</h3>
+      <input type="text" id="gift-title" placeholder="Idée cadeau (ex: Pull en laine, Livre...)" />
+      <input type="text" id="gift-note" placeholder="Précisions facultatives (taille, couleur, boutique...)" />
+      <input type="url" id="gift-link" placeholder="Lien web facultatif (https://...)" />
+      <button class="btn-primary" style="width:100%;" onclick="addGift()">Ajouter à la liste</button>
+    </div>
+
+    <!-- LISTE DES CADEAUX -->
+    <div class="card">
+      <h3 id="list-header" style="margin-top:0;">Liste</h3>
+      <div id="gifts-container"></div>
+    </div>
+  </div>
+</div>
+
+<!-- FIREBASE SDK -->
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+  import { getFirestore, collection, addDoc, onSnapshot, doc, updateDoc, deleteDoc, query, orderBy } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+  // ⚠️ REMPLACE CE BLOC PAR TA CONFIGURATION FIREBASE ⚠️
+  const firebaseConfig = {
+  apiKey: "AIzaSyAlYrrXsngzn0rk5RuvJ_Ox-PrOWw_br-E",
+  authDomain: "cadeaux-famille-11f11.firebaseapp.com",
+  projectId: "cadeaux-famille-11f11",
+  storageBucket: "cadeaux-famille-11f11.firebasestorage.app",
+  messagingSenderId: "193853051808",
+  appId: "1:193853051808:web:52460177aaafdc61550ac5"
+};
+  const app = initializeApp(firebaseConfig);
+  const db = getFirestore(app);
+
+  let currentUser = localStorage.getItem("family_gift_user") || null;
+  let selectedMember = null;
+  let members = [];
+  let gifts = [];
+
+  // Écoute temps réel des membres
+  onSnapshot(query(collection(db, "members"), orderBy("name")), (snapshot) => {
+    members = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+    renderLoginButtons();
+    if (currentUser) {
+      if (!selectedMember) selectedMember = currentUser;
+      renderApp();
+    }
+  });
+
+  // Écoute temps réel des cadeaux
+  onSnapshot(query(collection(db, "gifts"), orderBy("createdAt", "desc")), (snapshot) => {
+    gifts = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+    if (currentUser) renderGifts();
+  });
+
+  // Fonctions exposées au HTML
+  window.selectUser = (name) => {
+    currentUser = name;
+    selectedMember = name;
+    localStorage.setItem("family_gift_user", name);
+    renderApp();
+  };
+
+  window.logout = () => {
+    currentUser = null;
+    localStorage.removeItem("family_gift_user");
+    document.getElementById("login-screen").classList.remove("hidden");
+    document.getElementById("app-screen").classList.add("hidden");
+  };
+
+  window.addMember = async () => {
+    const input = document.getElementById("new-member-input");
+    const name = input.value.trim();
+    if (!name) return;
+    if (!members.some(m => m.name.toLowerCase() === name.toLowerCase())) {
+      await addDoc(collection(db, "members"), { name });
+    }
+    input.value = "";
+    window.selectUser(name);
+  };
+
+  window.selectTab = (name) => {
+    selectedMember = name;
+    renderApp();
+  };
+
+  window.addGift = async () => {
+    const title = document.getElementById("gift-title").value.trim();
+    const note = document.getElementById("gift-note").value.trim();
+    let link = document.getElementById("gift-link").value.trim();
+    if (!title) return alert("Indique au moins le nom du cadeau !");
+    if (link && !link.startsWith("http")) link = "https://" + link;
+
+    await addDoc(collection(db, "gifts"), {
+      forMember: selectedMember,
+      addedBy: currentUser,
+      title,
+      note,
+      link,
+      boughtBy: null,
+      createdAt: Date.now()
+    });
+
+    document.getElementById("gift-title").value = "";
+    document.getElementById("gift-note").value = "";
+    document.getElementById("gift-link").value = "";
+  };
+
+  window.toggleBuy = async (giftId, currentBuyer) => {
+    const ref = doc(db, "gifts", giftId);
+    await updateDoc(ref, {
+      boughtBy: currentBuyer ? null : currentUser
+    });
+  };
+
+  window.deleteGift = async (giftId) => {
+    if (confirm("Supprimer cette idée cadeau ?")) {
+      await deleteDoc(doc(db, "gifts", giftId));
+    }
+  };
+
+  function renderLoginButtons() {
+    const container = document.getElementById("member-buttons");
+    container.innerHTML = members.length === 0 
+      ? "<p style='color:var(--muted); grid-column:1/-1;'>Aucun prénom encore ajouté. Commence ci-dessous !</p>"
+      : members.map(m => `<button class="btn-outline" onclick="selectUser('${m.name.replace(/'/g, "\\'")}')">${m.name}</button>`).join("");
+  }
+
+  function renderApp() {
+    document.getElementById("login-screen").classList.add("hidden");
+    document.getElementById("app-screen").classList.remove("hidden");
+    document.getElementById("current-user-name").textContent = currentUser;
+
+    // Onglets
+    const tabsContainer = document.getElementById("member-tabs");
+    tabsContainer.innerHTML = members.map(m => `
+      <button class="tab ${m.name === selectedMember ? 'active' : ''}" onclick="selectTab('${m.name.replace(/'/g, "\\'")}')">
+        ${m.name === currentUser ? 'Ma liste (' + m.name + ')' : m.name}
+      </button>
+    `).join("");
+
+    const isOwnList = selectedMember === currentUser;
+    document.getElementById("form-title").textContent = isOwnList 
+      ? "Ajouter une envie à ma liste" 
+      : `Suggérer une idée surprise pour ${selectedMember} (invisible pour ${selectedMember})`;
+    
+    document.getElementById("list-header").textContent = isOwnList 
+      ? "Mes envies (les achats sont masqués pour toi)" 
+      : `Liste de ${selectedMember}`;
+
+    renderGifts();
+  }
+
+  function renderGifts() {
+    const container = document.getElementById("gifts-container");
+    const isOwnList = selectedMember === currentUser;
+
+    // Filtrer : si c'est ma liste, je ne vois pas les idées surprises ajoutées par d'autres pour moi
+    const visibleGifts = gifts.filter(g => {
+      if (g.forMember !== selectedMember) return false;
+      if (isOwnList && g.addedBy !== currentUser) return false;
+      return true;
+    });
+
+    if (visibleGifts.length === 0) {
+      container.innerHTML = "<p style='color:var(--muted);'>Aucune idée cadeau pour le moment.</p>";
+      return;
+    }
+
+    container.innerHTML = visibleGifts.map(g => {
+      const isBought = Boolean(g.boughtBy);
+      const isSurprise = g.addedBy !== g.forMember;
+      
+      // Gestion des boutons d'action
+      let actionHtml = "";
+      if (!isOwnList) {
+        if (!isBought) {
+          actionHtml = `<button class="btn-buy" onclick="toggleBuy('${g.id}', null)">Je m'en occupe</button>`;
+        } else if (g.boughtBy === currentUser) {
+          actionHtml = `<button class="btn-unbuy" onclick="toggleBuy('${g.id}', '${g.boughtBy}')">Annuler mon achat</button>`;
+        }
+      }
+
+      // Bouton supprimer uniquement pour celui qui a ajouté l'idée
+      const deleteHtml = g.addedBy === currentUser 
+        ? `<button class="btn-del" title="Supprimer" onclick="deleteGift('${g.id}')">✕</button>` 
+        : "";
+
+      return `
+        <div class="gift-item ${!isOwnList && isBought ? 'bought-row' : ''}">
+          <div class="gift-info">
+            <span class="gift-title">
+              ${g.title}
+              ${!isOwnList && isSurprise ? `<span class="badge-surprise">Idée de ${g.addedBy}</span>` : ''}
+            </span>
+            ${g.note ? `<span class="gift-note">${g.note}</span>` : ''}
+            ${g.link ? `<a class="gift-link" href="${g.link}" target="_blank" rel="noopener">Voir le lien ↗</a>` : ''}
+            ${!isOwnList && isBought ? `<div><span class="badge-bought">✓ Pris par ${g.boughtBy}</span></div>` : ''}
+          </div>
+          <div style="display:flex; align-items:center; gap:6px;">
+            ${actionHtml}
+            ${deleteHtml}
+          </div>
+        </div>
+      `;
+    }).join("");
+  }
+</script>
+
+</body>
+</html>
